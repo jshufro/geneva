@@ -181,17 +181,18 @@
   <!-- TAB 2 -->
   <section class="card hidden" id="tabChain">
     <div class="stage-box">
-      <svg id="chainSvg" viewBox="0 0 920 385">
+      <svg id="chainSvg" viewBox="0 0 920 532">
         <defs>
           <pattern id="grid2" width="24" height="24" patternUnits="userSpaceOnUse">
             <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="1"/>
           </pattern>
         </defs>
-        <rect width="920" height="385" fill="url(#grid2)"/>
-        <rect x="290" y="12" width="340" height="56" rx="10" fill="#020617" stroke="#475569" stroke-width="2"/>
-        <text x="460" y="52" font-family="ui-monospace, Menlo, monospace" font-size="34" font-weight="700" fill="#38bdf8" text-anchor="middle" id="clockReadout">12:00:00</text>
-        <g id="chainStages"></g>
-        <text id="slipStatus" x="644" y="374" fill="#f59e0b" font-size="11.5" font-weight="700" text-anchor="middle" opacity="0">PAWLS 109 CLICKING OVER TEETH 108 — 106 STAYS PUT</text>
+        <rect width="920" height="532" fill="url(#grid2)"/>
+        <g id="clockFace" transform="translate(60 8)" role="img" aria-label="Clock front"></g>
+        <g transform="translate(0 146)">
+          <g id="chainStages"></g>
+          <text id="slipStatus" x="644" y="374" fill="#f59e0b" font-size="11.5" font-weight="700" text-anchor="middle" opacity="0">PAWLS 109 CLICKING OVER TEETH 108 — 106 STAYS PUT</text>
+        </g>
       </svg>
     </div>
     <div class="controls">
@@ -209,10 +210,11 @@
       </label>
     </div>
     <div class="note">
-      <strong>How to read it:</strong> Five Geneva stages, running right to left. In each, the pins on the upper part turn the wheel below it. A dashed line joins two views of parts that turn together: the lower wheel is fixed to the next stage's driver, except at <code>106</code>–<code>110</code>, which are joined by the pawl friction.
+      <strong>The clock:</strong> The front is drawn after an Emerson FM-AM digital clock radio. Its digits are printed on loops of tape: drum <code>130</code> moves the hours, <code>120</code> the tens of minutes and <code>110</code> the minutes. The small seconds window shows drum <code>104</code> itself, which never stops turning.
+      <br><strong>How to read it:</strong> Five Geneva stages, running right to left. In each, the pins on the upper part turn the wheel below it. A dashed line joins two views of parts that turn together: the lower wheel is fixed to the next stage's driver, except at <code>106</code>–<code>110</code>, which are joined by the pawl friction.
       <br><strong>Timing:</strong> <code>106</code> steps every minute, <code>115</code> every 5 (one pin <code>114</code>), <code>117</code> every 10 (three pins <code>116</code>), <code>122</code> every 20 (two pins <code>121</code>) and <code>124</code> every 60 (two pins <code>123</code>). Every angle, and the readout, is worked out from the part before it.
       <br><strong>Setting the time:</strong> Wheel <code>55</code> turns minutes drum <code>110</code> directly. Pawls <code>109</code> inside the drum click over teeth <code>108</code>, so <code>106</code> and the motor side don't move, while the tens and hours follow as usual.
-      <br>Stages are drawn separately for clarity. In the clock the drums sit in a row, and each one drives a loop of numbered tape. Proportions and tooth counts on <code>55</code> and <code>108</code> are schematic.
+      <br>Stages are drawn separately for clarity. In the clock the drums sit in a row behind the window. Proportions and tooth counts on <code>55</code> and <code>108</code> are schematic.
     </div>
   </section>
 </div>
@@ -473,8 +475,114 @@
     return `${String(h).padStart(2, "0")}:${tens}${m}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
   }
 
+  // ---- Clock front ----
+  // Each window shows a strip of labels. pos is measured in labels, and the
+  // strip moves down as it grows, so the next label arrives from above.
+  const mod = (a, n) => ((a % n) + n) % n;
+  const WINDOWS = [
+    { id: "ampm", x: 80, y: 74, w: 24, h: 52, pitch: 17, size: 10.5, sx: 1, label: (i) => mod(i, 24) < 12 ? "PM" : "AM" },
+    { id: "hour", x: 118, y: 72, w: 66, h: 56, pitch: 60, size: 48, sx: 1.12, label: (i) => mod(i, 12) || 12 },
+    { id: "tens", x: 208, y: 72, w: 44, h: 56, pitch: 60, size: 48, sx: 1.25, label: (i) => mod(i, 6) },
+    { id: "mins", x: 256, y: 72, w: 44, h: 56, pitch: 60, size: 48, sx: 1.25, label: (i) => mod(i, 10) },
+    { id: "secs", x: 314, y: 100, w: 24, h: 28, pitch: 22, size: 13, sx: 1.1, label: (i) => String(mod(i, 12) * 5).padStart(2, "0") },
+  ];
+  const FACE_FONT = `font-family="Helvetica Neue, Helvetica, Arial, sans-serif"`;
+
+  function buildFace() {
+    const polar = (cx, cy, r, a) => [(cx + r * Math.cos(a * DEG)).toFixed(1), (cy + r * Math.sin(a * DEG)).toFixed(1)];
+    const tick = (cx, cy, r0, r1, a, w = 1) => {
+      const [x1, y1] = polar(cx, cy, r0, a), [x2, y2] = polar(cx, cy, r1, a);
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#e5e7eb" stroke-width="${w}"/>`;
+    };
+    const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+    const K = [548, 106], D = [698, 100];
+    const stations = [[88, -172], [92, -146], [96, -121], [100, -98], [104, -70], [106, -47], [108, -18],
+      [54, 14], [60, 40], [70, 62], [80, 82], [100, 107], [120, 129], [140, 152], [160, 173]];
+
+    $("clockFace").innerHTML = `
+      <defs>
+        <linearGradient id="fSilver" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d9dbdc"/><stop offset="0.5" stop-color="#8f9396"/><stop offset="1" stop-color="#c3c6c8"/></linearGradient>
+        <linearGradient id="fWood" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#5b4230"/><stop offset="0.3" stop-color="#6d503a"/><stop offset="0.6" stop-color="#553c2b"/><stop offset="1" stop-color="#664a36"/></linearGradient>
+        <linearGradient id="fShade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#000" stop-opacity="0.75"/><stop offset="0.25" stop-color="#000" stop-opacity="0"/>
+          <stop offset="0.75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="0.6"/></linearGradient>
+        <radialGradient id="fKnob"><stop offset="0" stop-color="#3a3c3f"/><stop offset="0.7" stop-color="#222427"/><stop offset="1" stop-color="#0c0d0e"/></radialGradient>
+        ${WINDOWS.map((w) => `<clipPath id="clip-${w.id}"><rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}"/></clipPath>`).join("")}
+        <clipPath id="clip-alarm"><rect x="44" y="62" width="24" height="72"/></clipPath>
+      </defs>
+      <!-- Case, brushed trim with its step, black panel -->
+      <rect width="800" height="204" rx="12" fill="#17181a"/>
+      <rect x="6" width="788" height="8" rx="4" fill="url(#fWood)"/>
+      <rect x="6" y="11" width="788" height="187" rx="10" fill="url(#fSilver)"/>
+      <path d="M20 17H780Q788 17 788 25V184Q788 192 780 192H506Q498 192 492 187L480 178Q475 174 468 174H20Q12 174 12 166V25Q12 17 20 17Z" fill="#08090a"/>
+      <!-- Lettering -->
+      <rect x="88" y="26" width="17" height="17" rx="2" fill="none" stroke="#e5e7eb" stroke-width="1.6"/>
+      <circle cx="96.5" cy="34.5" r="5" fill="none" stroke="#e5e7eb" stroke-width="1.8"/><line x1="96.5" y1="28" x2="96.5" y2="36" stroke="#e5e7eb" stroke-width="1.8"/>
+      <text x="110" y="42" font-family="Georgia, Times New Roman, serif" font-style="italic" font-weight="700" font-size="22" fill="#e5e7eb">Emerson</text>
+      <text x="216" y="41" ${FACE_FONT} font-size="12" font-weight="600" fill="#e5e7eb" textLength="196">FM-AM DIGITAL CLOCK RADIO</text>
+      <!-- Recessed window -->
+      <rect x="30" y="52" width="432" height="112" rx="3" fill="#1b1d1f" stroke="#2c2f32"/>
+      <path d="M30 164L42 142H462V164Z" fill="#303438"/>
+      <rect x="352" y="53" width="110" height="98" fill="#25282b"/>
+      ${range(9, (i) => `<rect x="${370 + i * 9.4}" y="76" width="2.6" height="52" rx="1.3" fill="#0b0c0d"/>`)}
+      <!-- Alarm dial (not animated) -->
+      <rect x="44" y="62" width="24" height="72" fill="#050606"/>
+      <g clip-path="url(#clip-alarm)" fill="#d1d5db" ${FACE_FONT} font-size="8">
+        ${range(7, (i) => `<text x="57" y="${71 + i * 10.5}">${9 - i}</text>`)}
+        ${range(28, (i) => `<rect x="48" y="${63 + i * 2.62}" width="${i % 4 ? 3 : 6}" height="0.8"/>`)}</g>
+      <path d="M38 95L45 98L38 101Z" fill="#fff"/>
+      <!-- Moving windows -->
+      ${WINDOWS.map((w) => `<rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}" fill="#050606"/>
+        <g clip-path="url(#clip-${w.id})"><g id="tape-${w.id}" fill="#f3f4f6" ${FACE_FONT} font-weight="700" font-size="${w.size}" text-anchor="middle">
+          ${range(6, (i) => `<text transform="translate(${w.x + w.w / 2} ${w.y + w.h / 2 + w.size * 0.36 - (i - 2) * w.pitch}) scale(${w.sx} 1)"></text>`)}</g></g>
+        <rect x="${w.x}" y="${w.y}" width="${w.w}" height="${w.h}" fill="url(#fShade)" opacity="0.55"/>
+        <path d="M${w.x} ${w.y + w.h + 1}h${w.w}" stroke="#4b5055" stroke-width="2"/>`).join("")}
+      <circle cx="196" cy="90" r="4.6" fill="#f3f4f6"/><circle cx="196" cy="111" r="4.6" fill="#f3f4f6"/>
+      <!-- Volume -->
+      <g ${FACE_FONT} fill="#e5e7eb" font-size="11" text-anchor="middle">
+        <text x="${K[0]}" y="42" font-weight="600">VOLUME</text><text x="${K[0] - 38}" y="150">min</text><text x="${K[0] + 38}" y="150">max</text></g>
+      <line x1="${K[0]}" y1="48" x2="${K[0]}" y2="70" stroke="#e5e7eb" stroke-width="1.2"/>
+      ${range(11, (i) => i === 5 ? "" : tick(...K, 38, 43, 135 + i * 27, 1.4))}
+      <circle cx="${K[0]}" cy="${K[1]}" r="31" fill="#0d0e0f" stroke="#2f3235" stroke-width="3" stroke-dasharray="2 1.6"/>
+      <circle cx="${K[0]}" cy="${K[1]}" r="24" fill="url(#fKnob)" stroke="#3f4347"/>
+      <!-- Tuning dial -->
+      <rect x="618" y="24" width="160" height="152" rx="6" fill="none" stroke="#e5e7eb" stroke-width="1.6"/>
+      <circle cx="${D[0]}" cy="${D[1]}" r="54" fill="#141618"/><circle cx="${D[0]}" cy="${D[1]}" r="33" fill="#24272a"/>
+      ${range(60, (i) => i % 30 ? tick(...D, 44, i % 5 ? 49 : 52, i * 6) : "")}
+      <path d="M618 ${D[1]}H778M${D[0]} 24V66M${D[0]} 134V176" stroke="#e5e7eb" stroke-width="1.2"/>
+      <rect x="${D[0] - 17}" y="${D[1] - 2.5}" width="34" height="5" rx="2.5" fill="#e5e7eb"/>
+      <g ${FACE_FONT} fill="#e5e7eb" text-anchor="middle" font-weight="600">
+        <text x="${D[0]}" y="${D[1] - 9}" font-size="14">FM</text><text x="${D[0]}" y="${D[1] + 19}" font-size="14">AM</text>
+        ${stations.map(([n, a]) => { const [x, y] = polar(...D, a > 0 ? 64 : 65, a); return `<text x="${x}" y="${+y + 3.5}" font-size="${a > 0 ? 9 : 10.5}">${n}</text>`; }).join("")}</g>`;
+  }
+
+  function setTape(w, pos) {
+    const base = Math.floor(pos + 1e-6), tape = $("tape-" + w.id);
+    if (w.base !== base) {                            // relabel only when a new digit comes up
+      w.base = base;
+      [...tape.children].forEach((t, i) => { t.textContent = w.label(base + i - 2); });
+    }
+    tape.setAttribute("transform", `translate(0 ${((pos - base) * w.pitch).toFixed(2)})`);
+  }
+
+  // Tape positions from the drum angles. A drum at rest sits half a step past
+  // its last index, hence the 0.5.
+  function tapePositions({ drivers, driven }, sec) {
+    const minutes = drivers[1] / (TAU / 5) - 0.5;
+    return { ampm: minutes / 60 - 0.5, hour: driven[4] / (TAU / 4) - 0.5, tens: driven[2] / (TAU / 4) - 0.5, mins: minutes, secs: sec / 5 };
+  }
+
+  function renderFace(angles) {
+    const pos = tapePositions(angles, simSeconds);
+    for (const w of WINDOWS) setTape(w, pos[w.id]);
+    const label = "Clock front showing " + readout(simSeconds, slip).slice(0, 5);
+    if ($("clockFace").getAttribute("aria-label") !== label) $("clockFace").setAttribute("aria-label", label);
+  }
+
   function renderChain() {
-    const { drivers, driven } = trainAngles(simSeconds, slip);
+    const angles = trainAngles(simSeconds, slip), { drivers, driven } = angles;
     STAGES.forEach((_, i) => {
       const dir = i % 2 ? -1 : 1;                     // each stage reverses direction
       rot($("cd" + i), dir * drivers[i]);
@@ -484,7 +592,7 @@
     rot($("teeth108"), -driven[0]);
     rot($("pawls109"), -drivers[1]);
     rot($("wheel55"), drivers[1] * (STAGES[1].geo.R + 8) / SETTER.r);
-    $("clockReadout").textContent = readout(simSeconds, slip);
+    renderFace(angles);
     $("slipStatus").setAttribute("opacity", slip < slipTarget ? "1" : "0");
   }
 
@@ -513,6 +621,7 @@
   setPlaying(playing);
   $("chainPlayBtn").textContent = chainPlaying ? "Pause" : "Play";
   buildSingle();
+  buildFace();
   renderChain();
   requestAnimationFrame(tick);
 </script>
